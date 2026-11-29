@@ -419,20 +419,6 @@ export function postValue(
   });
 }
 
-export function putOverride(
-  ticker: string,
-  body: {
-    field_path: string;
-    value: string;
-    source_quote?: string | null;
-  },
-): Promise<Company> {
-  return request<Company>(`/company/${ticker}/override`, {
-    method: "PUT",
-    body: JSON.stringify(body),
-  });
-}
-
 export function getComps(ticker: string): Promise<CompsResponse> {
   return request<CompsResponse>(`/comps/${ticker}`);
 }

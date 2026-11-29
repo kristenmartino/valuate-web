@@ -47,10 +47,9 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # Set to a dummy URL so the rewrite config in next.config.ts can
-          # construct a destination during the build phase. The actual
-          # value is overridden by Vercel's production env.
-          NEXT_PUBLIC_VALUATE_API: https://example.com
+          # The proxy regression starts a disposable backend on this address.
+          # CI must never forward requests to a public or production API.
+          NEXT_PUBLIC_VALUATE_API: http://127.0.0.1:8765
 
       - name: Exercise rendered workspace contracts without external APIs
         run: npm run test:browser
