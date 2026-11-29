@@ -130,6 +130,19 @@ test('unqualified financials never request defaults or a valuation', async t => 
   assert.ok(!calls.some(c => c.path.startsWith('/api/value/')));
 });
 
+test('public review retains source evidence without offering shared edits', async t => {
+  const { page } = await workspace(t, 'ADBE', { mutate: c => {
+    c.extraction_flags = [{ field_path: 'income_statement.selling_general_administrative',
+      current_value: c.periods[0].income_statement.selling_general_administrative.value,
+      reason: 'Recorded fixture: verify this source figure' }];
+  }});
+  await page.getByRole('heading', { name: 'Items to review' }).waitFor();
+  assert.match(await page.locator('body').innerText(), /Shared financial records are read-only in this public demo/);
+  assert.equal(await page.getByRole('button', { name: /Correct value|Save correction/ }).count(), 0);
+  assert.equal(await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Items to review' }) }).locator('input, textarea, select').count(), 0);
+  assert.ok(await page.getByText('Recorded fixture: verify this source figure').isVisible());
+});
+
 test('normalized share history retains exact calculation evidence', async t => {
   const { page } = await workspace(t, 'NVDA');
   const row = page.getByRole('row').filter({ hasText: 'Diluted shares (split-adjusted history)' });

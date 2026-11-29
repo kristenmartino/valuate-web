@@ -1,5 +1,7 @@
 # valuate-web
 
+Shared financial records are read-only in the public demo. Visitors can inspect source evidence and adjust scenarios; saved corrections require an authenticated maintainer client calling the backend directly. There is no reviewer login in this frontend.
+
 Frontend for [Valuate](https://valuate.kristenmartino.ai), a portfolio prototype for reviewing SEC 10-K financials and exploring company valuations. The [backend](https://github.com/kristenmartino/valuate-api) performs extraction and valuation; the [case study](https://kristenmartino.ai/work/valuate) describes the product choices and evaluation limits.
 
 
@@ -102,14 +104,14 @@ For a qualified filing, `/v/[ticker]` shows:
 
 - Company, filing period, model category, and automated review status.
 - Estimated value and assumptions first, side by side on larger screens.
-- Data-review flags and correction controls, then a revenue breakdown, peer multiples, simulations, projections, and extracted statements.
+- Read-only data-review flags and source evidence, then a revenue breakdown, peer multiples, simulations, projections, and extracted statements.
 - Source details that open by click or keyboard: stored XBRL tags, AI-provided excerpts, calculation descriptions, or current correction notes.
 
 Diluted shares use share units rather than currency. Missing values are shown as dashes, not zero. Source labels describe origin, not verification. Internal XBRL scores are tag-priority heuristics; AI scores are self-reported, not calibrated accuracy probabilities. Automated checks flag scores below 0.80 and balance-sheet discrepancies above 0.5%. No flags does not mean every value has been verified.
 
 The displayed simulation interval is the middle 80% of outputs under sampled assumptions, not a confidence interval for future stock prices. No quoted market price is inferred from market capitalization divided by filing diluted shares.
 
-Corrections replace the current saved value and rerun extraction validation. The changed record requires fresh qualification before another public valuation; the UI clears the estimate when qualification is lost. The backend retains previous revisions and correction notes without individual reviewer identity. Ordinary scenario-update failures retain an explicit previous-result notice; a failed qualification or record-version check clears the result.
+Saved corrections are owner-only. The public demo has no shared-record editing controls or reviewer login; its server rejects correction requests with 403 before they reach the backend, even if a legacy service credential is still configured. Authenticated maintainers correct records directly through the backend. Those corrections replace the saved value and rerun extraction validation. Changed records require fresh qualification before another public valuation; the UI withholds estimates when qualification is lost. The backend retains previous revisions and correction notes without individual reviewer identity. Ordinary scenario-update failures retain an explicit previous-result notice; a failed qualification or record-version check clears the result.
 
 Assumption sliders expand their ranges to include the current and starting values. They retain full API precision, including defaults between the usual keyboard increments. **Restore starting assumptions** returns all inputs to the exact values loaded when the workspace opened and recalculates the scenario; it does not round-trip the displayed percentages or change saved financials. For example, TXN's starting capex/revenue ratio of `0.22576254758204173` (displayed 22.58%) remains selectable above the usual 20% ceiling. Keyboard arrows retain each control's configured increment; Home and End select the displayed bounds.
 
@@ -131,7 +133,7 @@ Capex/revenue and cash-flow add-back/revenue start at equal-weight averages of a
 
 Next.js 16 App Router, React 19, TypeScript, Tailwind CSS, and Recharts. The server components provide page shells; `Workspace.tsx` owns extraction, assumptions, valuation, and correction state. Valuation requests are debounced by 300 ms and guarded against stale responses. `lib/api.ts` mirrors the backend's statement variants and provides display formatters. `SourceDetails.tsx` provides the expandable provenance display. On screens narrower than 640px, statement-cell source details open in a viewport-sized dialog with wrapping text and vertical scrolling. Close or Escape dismisses it and returns focus to the source control. Larger screens retain inline disclosures.
 
-`next.config.ts` rewrites `/api/*` to `NEXT_PUBLIC_VALUATE_API`. The server-side `proxy.ts` injects `VALUATE_OVERRIDE_TOKEN` for correction requests so that the bearer token is not exposed to the browser.
+`next.config.ts` rewrites normal `/api/*` requests to `NEXT_PUBLIC_VALUATE_API`. Before those rewrites, `proxy.ts` returns 403 for the correction path. It never injects a service credential. Maintainer correction clients authenticate directly to the backend; the public site has no reviewer login.
 
 ## Local development
 
@@ -141,7 +143,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Set `NEXT_PUBLIC_VALUATE_API` to the backend origin, or `http://127.0.0.1:8000` for a local backend. Set the server-only `VALUATE_OVERRIDE_TOKEN` to the matching backend token when corrections require authentication. It must not use a `NEXT_PUBLIC_` prefix.
+Set `NEXT_PUBLIC_VALUATE_API` to the backend origin, or `http://127.0.0.1:8000` for a local backend. Do not configure `VALUATE_OVERRIDE_TOKEN` on this frontend; remove any legacy copy from Vercel. That credential belongs only on the backend and in trusted maintainer tooling.
 
 ```bash
 npm run lint
@@ -167,7 +169,7 @@ Berkshire's cash calculation retains Treasury bills already classified as cash e
 
 ## Balance-sheet corrections
 
-A reconciliation flag identifies the whole balance sheet. Its editor requires a specific field choice before a number can be saved: total assets, total liabilities, shareholders' equity, or noncontrolling interests when that component is available. Each choice loads that field's current value and supporting excerpt; the request uses the specific `balance_sheet.<field>` path required by the API. Saving reruns validation, so a reconciliation warning can remain when another line still needs review.
+A reconciliation flag identifies the whole balance sheet. The public panel shows the current total assets and source details for assets, liabilities, shareholders' equity and available noncontrolling interests, without an edit form. An authenticated maintainer correction must name a specific `balance_sheet.<field>` through the backend API; an aggregate `balance_sheet` request is not valid. Saving reruns validation, so a reconciliation warning can remain when another line still needs review.
 
 Run `npm test` for correction-target and request-validation regression tests.
 

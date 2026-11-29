@@ -120,8 +120,7 @@ export default function Workspace({ ticker }: { ticker: string }) {
   // that must win is the last one SENT, not the last one to RESOLVE.
   const valuationRequestId = useRef(0);
 
-  // Recompute helper used by both the debounced assumptions watcher and
-  // the override flow (where the underlying line items just changed).
+  // Recompute a scenario after the debounced assumptions watcher changes inputs.
   async function recompute(currentAssumptions: Assumptions) {
     const requestId = ++valuationRequestId.current;
     if (!canUseValuation(company)) { setValuation(null); setStatus({ phase: "review" }); return; }
@@ -176,15 +175,6 @@ export default function Workspace({ ticker }: { ticker: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assumptions]);
-
-  // After a HITL override, swap in the updated Company and re-run /value
-  // so the fair value, Monte Carlo, and sensitivity all reflect the change.
-  function handleOverride(updated: Company) {
-    setCompany(updated);
-    if (!canUseValuation(updated)) { ++valuationRequestId.current; setValuation(null); setAssumptions(null); setStartingAssumptions(null); setStatus({ phase: "review" }); return; }
-    setPendingChanges(true);
-    if (assumptions) recompute(assumptions);
-  }
 
   function handleAssumptionsChange(next: Assumptions) {
     ++valuationRequestId.current;
@@ -275,7 +265,7 @@ export default function Workspace({ ticker }: { ticker: string }) {
     return <div className="space-y-6">
       <header><h2 className="text-xl font-semibold">{company.name}</h2><p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{ticker} · annual filing {company.periods[0].filing_accession} · period ending {company.periods[0].fiscal_period_end}</p></header>
       <QualificationPanel company={company} />
-      <FlagsPanel ticker={ticker} flags={company.extraction_flags} company={company} onOverride={handleOverride} />
+      <FlagsPanel flags={company.extraction_flags} company={company} />
       <StatementsPanel qualification={company.qualification} companyCik={company.cik} periods={company.periods} shareCountLabel={company.share_count_label} operatingIncomeLabel={company.operating_income_label} />
     </div>;
   }
@@ -524,12 +514,12 @@ export default function Workspace({ ticker }: { ticker: string }) {
         <details className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
           <summary className="cursor-pointer py-1 text-teal-800 underline underline-offset-4 dark:text-teal-300">How sources and review flags work</summary>
           <div className="mt-3 max-w-3xl space-y-2 leading-relaxed">
-            <p>SEC XBRL values come from tagged company facts or the filing’s inline XBRL. AI extraction fills gaps from filing text; calculated values use formulas; user corrections replace the saved current value.</p>
+            <p>SEC XBRL values come from tagged company facts or the filing’s inline XBRL. AI extraction fills gaps from filing text; calculated values use formulas; authenticated maintainer corrections replace the saved current value.</p>
             <p>Internal XBRL scores are assigned by tag priority (1.0 for a primary tag; 0.95 for an alternate). AI scores are self-reported. Neither is a measured probability that a number is correct.</p>
             <p>Current-period extraction checks flag scores below 0.80 and balance-sheet discrepancies above 0.5%. Historical statement warnings separately identify unreconciled display bases or missing ownership components. Reconciliation adds reported noncontrolling interests to parent equity, without counting them twice when equity already includes them. A score above the threshold, or no flags, does not establish accuracy. Open source details and check important inputs against the filing.</p>
           </div>
         </details>
-        <div className="mt-4"><FlagsPanel ticker={ticker} flags={company.extraction_flags} company={company} onOverride={handleOverride} /></div>
+        <div className="mt-4"><FlagsPanel flags={company.extraction_flags} company={company} /></div>
       </section>
 
       {period.income_statement.kind === "standard" &&
