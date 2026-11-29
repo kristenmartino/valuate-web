@@ -131,7 +131,7 @@ test('unqualified financials never request defaults or a valuation', async t => 
 });
 
 test('public review retains source evidence without offering shared edits', async t => {
-  const { page } = await workspace(t, 'ADBE', { mutate: c => {
+  const { page } = await workspace(t, 'ADBE', { viewport: { width: 375, height: 812 }, mutate: c => {
     c.extraction_flags = [{ field_path: 'income_statement.selling_general_administrative',
       current_value: c.periods[0].income_statement.selling_general_administrative.value,
       reason: 'Recorded fixture: verify this source figure' }];
@@ -141,6 +141,9 @@ test('public review retains source evidence without offering shared edits', asyn
   assert.equal(await page.getByRole('button', { name: /Correct value|Save correction/ }).count(), 0);
   assert.equal(await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Items to review' }) }).locator('input, textarea, select').count(), 0);
   assert.ok(await page.getByText('Recorded fixture: verify this source figure').isVisible());
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  await page.getByRole('heading', { name: 'Items to review' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${artifacts}/public-review-375.png` });
 });
 
 test('normalized share history retains exact calculation evidence', async t => {
